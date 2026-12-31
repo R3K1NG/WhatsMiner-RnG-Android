@@ -177,6 +177,11 @@ GitHub:
 
 https://github.com/R3K1NG
 
+دانلود برنامه:
+https://github.com/R3K1NG/WhatsMiner-RnG-Android/actions/runs/52941395744/artifacts/18319794150
+
+
+
 ---
 
 <p align="center">
