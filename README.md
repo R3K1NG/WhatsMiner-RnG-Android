@@ -178,9 +178,7 @@ GitHub:
 https://github.com/R3K1NG
 
 دانلود برنامه:
-https://github.com/R3K1NG/WhatsMiner-RnG-Android/actions/runs/52941395744/artifacts/18319794150
-
-
+https://github.com/R3K1NG/Whatsminer-tools-RnG/releases/download/V1.0/Whatsminer_tools_RnG_V1.apk
 
 ---
 
