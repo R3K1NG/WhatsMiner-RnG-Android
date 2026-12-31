@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -36,27 +36,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           ZIP_FILE="Whatsminer tools R&G.zip"
-
           if [ -f "$ZIP_FILE" ]; then
             mkdir -p "$RUNNER_TEMP/whatsminer-source"
             unzip -oq "$ZIP_FILE" -d "$RUNNER_TEMP/whatsminer-source"
-
             SETTINGS_FILE="$(find "$RUNNER_TEMP/whatsminer-source" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
-
             if [ -z "$SETTINGS_FILE" ]; then
-              echo "ERROR: settings.gradle not found in ZIP"
+              echo "ERROR: settings.gradle not found in project ZIP"
               exit 1
             fi
-
             PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
             cp -a "$PROJECT_DIR"/. "$GITHUB_WORKSPACE"/
           fi
-
           test -f settings.gradle || test -f settings.gradle.kts
           test -f app/build.gradle || test -f app/build.gradle.kts
-
           echo "Project source ready."
 
       - name: Verify Python source
@@ -64,12 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           python --version
-
-          if compgen -G "app/src/main/python/*.py" > /dev/null; then
-            python -m py_compile app/src/main/python/*.py
-          else
-            echo "No Python source files found."
-          fi
+          python -m py_compile app/src/main/python/*.py
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -80,7 +68,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
@@ -96,7 +83,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Checking Android project..."
           test -f settings.gradle || test -f settings.gradle.kts
           test -f app/build.gradle || test -f app/build.gradle.kts
 
@@ -110,14 +96,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           APK="app/build/outputs/apk/debug/app-debug.apk"
           AAB="app/build/outputs/bundle/release/app-release.aab"
-
           test -s "$APK"
           test -s "$AAB"
-
-          echo "Build successful:"
           ls -lh "$APK"
           ls -lh "$AAB"
 
