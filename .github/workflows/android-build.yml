@@ -1,0 +1,53 @@
+
+name: Build WhatsMiner R&G Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Extract Android project
+        run: |
+          unzip -o WhatsMiner_RnG_Android_CloudBuild_v2.1.zip -d source
+          cp -a source/WhatsMiner_RnG_Android/. .
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build APK and AAB
+        run: gradle --no-daemon :app:assembleDebug :app:bundleRelease
+
+      - name: Upload Android outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: WhatsMiner-RnG-Android-outputs
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/bundle/release/*.aab
