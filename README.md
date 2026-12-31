@@ -1,4 +1,4 @@
-# WhatsMiner-RnG-Android
+# Whatsminer tools R&G android
 WhatsMiner R&G
 
 Advanced WhatsMiner Monitoring, Management & Overclocking System
