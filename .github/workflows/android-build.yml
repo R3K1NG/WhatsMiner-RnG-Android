@@ -1,0 +1,102 @@
+
+name: Build WhatsMiner R&G Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build APK and AAB
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Prepare project source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_FILE="Whatsminer tools R&G.zip"
+          if [ -f "$ZIP_FILE" ]; then
+            mkdir -p "$RUNNER_TEMP/whatsminer-source"
+            unzip -oq "$ZIP_FILE" -d "$RUNNER_TEMP/whatsminer-source"
+            SETTINGS_FILE="$(find "$RUNNER_TEMP/whatsminer-source" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+            if [ -z "$SETTINGS_FILE" ]; then
+              echo "settings.gradle not found in project ZIP"; exit 1
+            fi
+            PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
+            cp -a "$PROJECT_DIR"/. "$GITHUB_WORKSPACE"/
+          fi
+          test -f settings.gradle || test -f settings.gradle.kts
+          test -f app/build.gradle || test -f app/build.gradle.kts
+          echo "Project source ready."
+
+      - name: Verify Python source
+        run: |
+          python --version
+          python -m py_compile app/src/main/python/*.py
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.0.12077973"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build Debug APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Build Release AAB
+        run: gradle --no-daemon --stacktrace :app:bundleRelease
+
+      - name: Verify build outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          test -s app/build/outputs/bundle/release/app-release.aab
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/bundle/release/app-release.aab
+
+      - name: Upload APK and AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: WhatsMiner-RnG-Android-outputs
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
