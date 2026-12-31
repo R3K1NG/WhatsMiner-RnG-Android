@@ -1,23 +1,136 @@
+
+name: Build WhatsMiner R&G Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build Android APK and AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show repository files
+        run: |
+          echo "Repository contents:"
+          ls -lah
+
       - name: Extract Android project
         shell: bash
         run: |
+          set -euo pipefail
+
+          ZIP_FILE="WhatsMiner_RnG_Android_2.1.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: Project ZIP not found."
+            echo "Expected: $ZIP_FILE"
+            find . -maxdepth 2 -type f
+            exit 1
+          fi
+
+          mkdir -p extracted
+          unzip -o "$ZIP_FILE" -d extracted
+
+          SETTINGS_FILE="$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: settings.gradle was not found inside ZIP."
+            find extracted -maxdepth 5 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
+
+          echo "Android project found at: $PROJECT_DIR"
+
+          cp -a "$PROJECT_DIR"/. .
+
+          if [ ! -f "app/build.gradle" ] && [ ! -f "app/build.gradle.kts" ]; then
+            echo "ERROR: app Gradle file not found."
+            exit 1
+          fi
+
+          echo "Android project extracted successfully."
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Verify Python
+        run: |
+          python --version
+          which python
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.0.12077973"
+
+      - name: Accept Android licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Check project structure
+        run: |
+          echo "Project files:"
+          find . -maxdepth 4 -type f \
+            \( -name "*.gradle" -o -name "*.gradle.kts" -o -name "AndroidManifest.xml" \)
+
+      - name: Build Debug APK
+        run: |
+          gradle --no-daemon :app:assembleDebug
+
+      - name: Build Release AAB
+        run: |
+          gradle --no-daemon :app:bundleRelease
+
+      - name: Verify build outputs
+        run: |
           set -e
-          ZIP="WhatsMiner_RnG_Android_2.1.zip"
 
-          if [ ! -f "$ZIP" ]; then
-            echo "ERROR: ZIP file not found: $ZIP"
-            echo "Files in repository:"
-            ls -lah
-            exit 1
-          fi
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAB="app/build/outputs/bundle/release/app-release.aab"
 
-          mkdir -p source
-          unzip -o "$ZIP" -d source
+          test -f "$APK"
+          test -f "$AAB"
 
-          if [ -d "source/WhatsMiner_RnG_Android" ]; then
-            cp -a source/WhatsMiner_RnG_Android/. .
-          else
-            echo "ERROR: Expected project folder not found inside ZIP"
-            find source -maxdepth 3 -type f
-            exit 1
-          fi
+          ls -lh "$APK" "$AAB"
+
+      - name: Upload APK and AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: WhatsMiner-RnG-Android
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
